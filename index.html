@@ -28,17 +28,19 @@ header,.bar,main{max-width:1320px;margin:auto;padding-inline:max(16px,3vw)}
 header #note{color:#fff;font-weight:500}
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding-block:18px}
 .bar label{display:grid;gap:4px;font-size:14px;color:var(--soft)}.bar label>*{color:var(--ink);font-size:16px}
-.bar .who{flex:1 1 210px}.who input{width:100%}
+.bar .who{flex:1 1 210px;position:relative;display:grid;gap:4px}.who input{width:100%;font-size:16px}
+.who ul{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;max-height:264px;overflow-y:auto;margin:0;padding:0;list-style:none;background:var(--field);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0005}
+.who li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:4px 12px;cursor:pointer}.who li+li{border-top:1px solid var(--line)}
+.who li span{color:var(--soft);font-size:14px;white-space:nowrap}.who li[aria-selected=true],.who li[role=option]:hover{background:var(--line)}.who li:not([role]){cursor:default;color:var(--soft)}
 </style>
 <div class="top"><header><h1>Kattis author numbers</h1>
 <p><span id="rule">Two people are linked when they authored a problem together.</span> A person’s number is how many links away they are from the centre.</p>
 <p id="note" role="status"></p></header></div>
 <div class="bar">
-<label class="who">Centre (the “Erdős”)<input id="center" list="names" autocomplete="off"></label>
-<label class="who">Find a person<input id="find" list="names" autocomplete="off" placeholder="Type a name"></label>
+<div class="who"><label for="center">Centre (the “Erdős”)</label><input id="center" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="center-list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><ul id="center-list" role="listbox" aria-label="Matching people" hidden></ul></div>
+<div class="who"><label for="find">Find a person</label><input id="find" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="find-list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type a name"><ul id="find-list" role="listbox" aria-label="Matching people" hidden></ul></div>
 <label>Layout<select id="view"><option value="rings">Rings by number</option><option value="net">Free network</option></select></label>
-<label>Linked by<select id="by"><option value="p">Same problem</option><option value="c" id="byc">Same contest</option></select></label>
-<datalist id="names"></datalist></div>
+<label>Linked by<select id="by"><option value="p">Same problem</option><option value="c" id="byc">Same contest</option></select></label></div>
 <style>
 main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr) 330px;padding-bottom:48px}
 #stage{position:relative;height:clamp(420px,76vh,820px);border-radius:14px;overflow:hidden;background:var(--field)}
@@ -204,6 +206,7 @@ function panel(){
   const link=p=>mode=='c'?`<a href="https://open.kattis.com/problem-sources/${encodeURIComponent(p)}">${esc(p)}</a>`:`<a href="https://open.kattis.com/problems/${encodeURIComponent(p)}">${esc(T[p]||p)}</a>`;
   const path=chain(),me=S<0?C:S,a=A[me];
   $('who').textContent=a.name;
+  if(document.activeElement!=$('find'))$('find').value=S<0?'':A[S].name;
   const mates=adj[me].size,facts=`${partial&&a.total==null?'':`${count(a)} problem${count(a)==1?'':'s'}, `}${mates}${a.edge?' of their':''} ${mode=='c'?'contest colleague':'co-author'}${mates==1&&!a.edge?'':'s'}${a.edge?' shown':''}`;
   $('info').innerHTML=me==C?`<p>At the centre. ${facts}.</p><p class="dim">Select anyone in the graph to see their chain.</p>`
     :dist[me]<0?`<p>No chain of shared ${mode=='c'?'contests':'problems'} to ${esc(A[C].name)}. ${facts}.</p>`
@@ -265,15 +268,54 @@ function setCenter(i,share=true){if(share)history.replaceState(null,'',hashFor(i
 function start(d,label,keep={}){
   A=d.authors.map(a=>({name:a.name,total:a.total,edge:a.edge,problems:[...new Set(a.problems)]}));partial=!!d.partial;$('rankbox').hidden=partial;T=d.problems;G=d.sources&&typeof d.sources=='object'?d.sources:{};S=H=-1;
   const has=Object.values(G).some(Array.isArray);$('byc').disabled=!has;$('byc').textContent=has?'Same contest':'Same contest (needs contest data)';if(!has)$('by').value='p';
-  $('names').innerHTML=A.map(a=>`<option value="${esc(a.name)}">`).join('');
+  A.forEach(a=>a.words=fold(a.name));
   build();fun();$('note').textContent=label;
   const h=fromHash(),c=h>=0?h:A.findIndex(a=>a.name==(keep.c||d.center));S=A.findIndex(a=>a.name==keep.s);setCenter(c<0?rank[0].i:c,false);
 }
-const byName=v=>{v=v.trim().toLowerCase();if(!v)return-1;const e=A.findIndex(a=>a.name.toLowerCase()==v);if(e>=0)return e;const m=A.map((a,i)=>i).filter(i=>A[i].name.toLowerCase().includes(v));return m.length==1?m[0]:-1};
-$('center').onchange=e=>{const i=byName(e.target.value);i<0?e.target.value=A[C].name:setCenter(i)};
-$('center').onfocus=e=>e.target.select();
+// Name search: any part of the name, in any order, without accents, and with small typos if nothing else matches
+const LETTERS={ø:'o',ð:'d',þ:'th',ł:'l',æ:'ae',ß:'ss'};
+const fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[øðþłæß]/g,c=>LETTERS[c]).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// edits needed to turn q into the start of w
+function typos(q,w){
+  let row=Array.from({length:w.length+1},(_,j)=>j);
+  for(let i=1;i<=q.length;i++){const r=[i];for(let j=1;j<=w.length;j++)r[j]=Math.min(r[j-1]+1,row[j]+1,row[j-1]+(q[i-1]!=w[j-1]));row=r}
+  return Math.min(...row);
+}
+function search(text){
+  const q=fold(text),raw=text.trim(),full=q.join(' ');
+  const ranked=score=>A.map((a,i)=>({i,s:a.name==raw?-2:full&&a.words.join(' ')==full?-1:q.reduce((s,x)=>s+score(x,a.words),0)})).filter(m=>m.s<Infinity).sort((x,y)=>x.s-y.s||count(A[y.i])-count(A[x.i]));
+  const hits=ranked((x,ws)=>ws.some(w=>w.startsWith(x))?0:ws.some(w=>w.includes(x))?1:Infinity);
+  return hits.length?hits:ranked((x,ws)=>{const d=Math.min(...ws.map(w=>typos(x,w)));return d<=(x.length>6?2:x.length>3?1:0)?d:Infinity});
+}
+function picker(id,choose,rest){
+  const box=$(id),list=$(id+'-list');let hits=[],at=-1,typed=false;
+  const close=()=>{list.hidden=true;box.setAttribute('aria-expanded',false);box.removeAttribute('aria-activedescendant')};
+  const mark=k=>{
+    at=k;[...list.children].forEach((li,j)=>li.role&&li.setAttribute('aria-selected',j==k));
+    if(k<0)box.removeAttribute('aria-activedescendant');else{box.setAttribute('aria-activedescendant',`${id}-${k}`);list.children[k].scrollIntoView({block:'nearest'})}
+  };
+  const show=()=>{
+    hits=search(box.value).slice(0,50);
+    list.innerHTML=hits.map((m,k)=>`<li role="option" id="${id}-${k}" data-i="${m.i}">${esc(A[m.i].name)}<span>${count(A[m.i])} problem${count(A[m.i])==1?'':'s'}</span></li>`).join('')||'<li>No one with that name</li>';
+    list.hidden=false;list.scrollTop=0;box.setAttribute('aria-expanded',true);mark(typed&&hits.length?0:-1);
+  };
+  const pick=i=>{typed=false;choose(i);box.blur()};
+  box.onfocus=()=>{typed=false;box.placeholder=box.value||'Type a name';box.value='';show()};
+  box.oninput=()=>{typed=!!box.value.trim();show()};
+  box.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key=='Escape'){typed=false;box.blur()}
+    else if(e.key=='Enter'&&at>=0){e.preventDefault();pick(hits[at].i)}
+    else if((e.key=='ArrowDown'||e.key=='ArrowUp')&&hits.length){e.preventDefault();mark((at+(e.key=='ArrowDown'?1:at<0?0:-1)+hits.length)%hits.length)}
+  };
+  // leaving the box, or Done on a phone keyboard, takes the match when there is no doubt
+  box.onblur=()=>{const sure=typed&&hits.length&&(hits.length==1||hits[0].s<0);typed=false;close();if(sure)choose(hits[0].i);box.value=rest();box.placeholder='Type a name'};
+  list.onmousedown=e=>e.preventDefault();
+  list.onclick=e=>{const li=e.target.closest('[data-i]');if(li)pick(+li.dataset.i)};
+}
+picker('center',i=>setCenter(i),()=>A[C]?.name??'');
+picker('find',i=>{S=i==C?-1:i;panel();draw()},()=>A[S]?.name??'');
 addEventListener('hashchange',()=>{const i=fromHash();if(i>=0&&i!=C){S=-1;setCenter(i,false)}});
-$('find').onchange=e=>{const i=byName(e.target.value);if(i>=0){S=i==C?-1:i;panel();draw()}};
 $('view').onchange=()=>{layout();move()};
 $('by').onchange=()=>{build();fun();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();panel()};
 $('fit').onclick=fit;
