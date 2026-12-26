@@ -5,7 +5,8 @@
 
 Follows the Kattis terms on automated access: identifies itself with a contact
 address, obeys robots.txt and waits between requests. Needs no login and no
-packages. Pages are cached, so an interrupted run continues where it stopped.
+packages. Pages are cached, so an interrupted run continues where it stopped;
+kattis-cache/index.tsv lists the URL and fetch time of each one.
 Writes kattis-authors.json.
 """
 import argparse
@@ -18,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 import urllib.robotparser
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 AUTHOR = re.compile(r'<a\s[^>]*href="(/problem-authors/[^"/?]+)"[^>]*>(.*?)</a>', re.S)
@@ -68,6 +69,12 @@ class Client:
             sys.exit(f"robots.txt does not allow {path}. Stopping.")
         body = self.download(path)
         file.write_text(body, "utf-8")
+        index = self.cache / "index.tsv"
+        if not index.exists():
+            index.write_text("fetched_utc\turl\tfile\n", "utf-8")
+        fetched = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with index.open("a", encoding="utf-8") as out:
+            out.write(f"{fetched}\t{self.base}{path}\t{file.name}\n")
         return body
 
     def rows(self, path, pattern):

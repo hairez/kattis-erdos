@@ -26,6 +26,7 @@ Delete the `kattis-cache` folder first to pick up new problems. The script repla
 - index.html: the page
 - kattis-authors.json: the data
 - kattis_authors.py: the script that collects it
+- kattis-cache/index.tsv: the URL and fetch time (UTC) of every open.kattis.com page the data was built from; the pages themselves are not included
 - vendor/: d3 and the Ubuntu font, with their licences
 
 Unofficial, not made by or affiliated with Kattis.
