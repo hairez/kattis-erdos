@@ -1,5 +1,7 @@
 # Kattis author numbers
 
+The site is available at https://hairez.github.io/kattis-erdos/
+
 Erdős numbers for problem authors on open.kattis.com. A static site: no build step, no server code, no outside requests.
 
 ## View it locally

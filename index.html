@@ -251,17 +251,28 @@ function fun(){
   $('groups').innerHTML=comps.slice(0,6).filter(q=>q.length>1).map(q=>{const l=[...q].sort((a,b)=>count(A[b])-count(A[a]));return`<button class="nm" data-i="${l[0]}"><b>${q.length}</b> ${nick(q)}<span class="dim">${l.slice(0,3).map(i=>esc(A[i].name)).join(', ')}${l.length>3?' and others':''}</span></button>`}).join('');
 }
 $('fun').onclick=e=>{const b=e.target.closest('.nm');if(b){S=-1;setCenter(+b.dataset.i);$('stage').scrollIntoView({behavior:still?'auto':'smooth',block:'center'})}};
-function setCenter(i){C=i;if(S==i)S=-1;({d:dist,p:par}=bfs(C));dist=[...dist];$('center').value=A[C].name;if($('view').value=='rings'||!A[C].to){layout();move()}else draw();panel()}
+// #Steven-Halim in the address picks the centre. Case and accents matter only between names that differ in nothing else.
+const dash=s=>s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^-|-$/g,''),plain=s=>dash(s).normalize('NFD').replace(/\p{M}/gu,'');
+function linked(h){
+  try{h=decodeURIComponent(h)}catch{}
+  h=dash(h);if(!h)return-1;
+  const i=A.findIndex(a=>dash(a.name)==h);
+  return i>=0?i:A.findIndex(a=>plain(a.name).toLowerCase()==plain(h).toLowerCase());
+}
+const fromHash=()=>linked(location.hash.slice(1));
+const hashFor=i=>{const s=plain(A[i].name);return'#'+(linked(s)==i?s:dash(A[i].name))};
+function setCenter(i,share=true){if(share)history.replaceState(null,'',hashFor(i));C=i;if(S==i)S=-1;({d:dist,p:par}=bfs(C));dist=[...dist];$('center').value=A[C].name;if($('view').value=='rings'||!A[C].to){layout();move()}else draw();panel()}
 function start(d,label,keep={}){
   A=d.authors.map(a=>({name:a.name,total:a.total,edge:a.edge,problems:[...new Set(a.problems)]}));partial=!!d.partial;$('rankbox').hidden=partial;T=d.problems;G=d.sources&&typeof d.sources=='object'?d.sources:{};S=H=-1;
   const has=Object.values(G).some(Array.isArray);$('byc').disabled=!has;$('byc').textContent=has?'Same contest':'Same contest (needs contest data)';if(!has)$('by').value='p';
   $('names').innerHTML=A.map(a=>`<option value="${esc(a.name)}">`).join('');
   build();fun();$('note').textContent=label;
-  const c=A.findIndex(a=>a.name==(keep.c||d.center));S=A.findIndex(a=>a.name==keep.s);setCenter(c<0?rank[0].i:c);
+  const h=fromHash(),c=h>=0?h:A.findIndex(a=>a.name==(keep.c||d.center));S=A.findIndex(a=>a.name==keep.s);setCenter(c<0?rank[0].i:c,false);
 }
 const byName=v=>{v=v.trim().toLowerCase();if(!v)return-1;const e=A.findIndex(a=>a.name.toLowerCase()==v);if(e>=0)return e;const m=A.map((a,i)=>i).filter(i=>A[i].name.toLowerCase().includes(v));return m.length==1?m[0]:-1};
 $('center').onchange=e=>{const i=byName(e.target.value);i<0?e.target.value=A[C].name:setCenter(i)};
 $('center').onfocus=e=>e.target.select();
+addEventListener('hashchange',()=>{const i=fromHash();if(i>=0&&i!=C){S=-1;setCenter(i,false)}});
 $('find').onchange=e=>{const i=byName(e.target.value);if(i>=0){S=i==C?-1:i;panel();draw()}};
 $('view').onchange=()=>{layout();move()};
 $('by').onchange=()=>{build();fun();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();panel()};
