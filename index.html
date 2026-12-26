@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Kattis author numbers</title>
+<meta name="description" content="Erdős numbers for Kattis problem authors: see who has written problems together and how many steps apart any two people are.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Ubuntu;font-weight:400;font-display:swap;src:url(vendor/ubuntu-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Ubuntu;font-weight:400;font-display:swap;src:url(vendor/ubuntu-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Ubuntu;font-weight:500;font-display:swap;src:url(vendor/ubuntu-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Ubuntu;font-weight:500;font-display:swap;src:url(vendor/ubuntu-latin-500-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Ubuntu;font-weight:700;font-display:swap;src:url(vendor/ubuntu-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Ubuntu;font-weight:700;font-display:swap;src:url(vendor/ubuntu-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+</style>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111115);--ink:light-dark(#2b2b30,#eee);--soft:light-dark(#5d5d66,#aaa);--line:light-dark(#cfcfd6,#5a5a60);--field:light-dark(#f5f5f5,#27272c);--hot:#f5a623;--path:light-dark(#b35f00,#f9b13c);--link:light-dark(#2f5fc4,#87abee);--head:#333}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Ubuntu,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}h2{font-size:20px;line-height:1.2;margin:0 0 10px}p{margin:0}
+a{color:var(--link)}
+button,select,input{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--path);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header,.bar,main{max-width:1320px;margin:auto;padding-inline:max(16px,3vw)}
+.top{background:var(--head);color:#fff;border-top:6px solid #f5a623}header{padding-block:24px}header p{margin-top:8px;max-width:68ch;color:#ccc}
+header #note{color:#fff;font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding-block:18px}
+.bar label{display:grid;gap:4px;font-size:14px;color:var(--soft)}.bar label>*{color:var(--ink);font-size:16px}
+.bar .who{flex:1 1 210px}.who input{width:100%}
+</style>
+<div class="top"><header><h1>Kattis author numbers</h1>
+<p><span id="rule">Two people are linked when they authored a problem together.</span> A person’s number is how many links away they are from the centre.</p>
+<p id="note" role="status"></p></header></div>
+<div class="bar">
+<label class="who">Centre (the “Erdős”)<input id="center" list="names" autocomplete="off"></label>
+<label class="who">Find a person<input id="find" list="names" autocomplete="off" placeholder="Type a name"></label>
+<label>Layout<select id="view"><option value="rings">Rings by number</option><option value="net">Free network</option></select></label>
+<label>Linked by<select id="by"><option value="p">Same problem</option><option value="c" id="byc">Same contest</option></select></label>
+<datalist id="names"></datalist></div>
+<style>
+main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr) 330px;padding-bottom:48px}
+#stage{position:relative;height:clamp(420px,76vh,820px);border-radius:14px;overflow:hidden;background:var(--field)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#fit{position:absolute;right:12px;top:12px}
+aside{display:grid;gap:28px;align-content:start}
+#chain{list-style:none;margin:10px 0 0;padding:0}#chain li{padding:3px 0}#chain .via{color:var(--soft);font-size:15px;border-left:3px solid var(--path);margin-left:6px;padding:4px 0 4px 14px}
+.big{font-size:44px;line-height:1;font-weight:700}
+.row{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3em;gap:8px;align-items:center;font-variant-numeric:tabular-nums;padding:2px 0}
+.row i{display:block;height:18px;background:var(--hot);border-radius:3px;min-width:2px}.row b{text-align:right;font-weight:500}
+#rank button,.cols{display:grid;grid-template-columns:minmax(0,1fr) 4.2em 4.2em;gap:8px}.cols{margin-top:10px;padding:0 2px 4px}.cols span+span,#rank span+span{text-align:right}
+#rank button{width:100%;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:0 2px;text-align:left;align-items:center}
+#rank button[aria-pressed=true]{font-weight:700}#rank span{font-variant-numeric:tabular-nums}
+#dl{margin-top:8px}
+footer{max-width:1320px;margin:auto;padding:0 max(16px,3vw) 32px;color:var(--soft);font-size:14px}
+.dim{color:var(--soft);font-size:15px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#stage{height:min(100vw,68vh);min-height:380px}}
+</style>
+<main><div id="stage"><canvas id="cv" role="img" aria-label="Co-author graph"></canvas><button id="fit">Fit</button></div>
+<aside><section aria-live="polite"><h2 id="who"></h2><div id="info"></div><ol id="chain"></ol></section>
+<section><h2>How many at each number</h2><div id="dist"></div></section>
+<section id="rankbox"><h2>Who should be the Erdős?</h2><p class="dim">Lowest average distance to everyone else in the largest connected group. Furthest is the highest number anyone gets with them at the centre. Select a name to try them.</p><div class="cols dim"><span>Name</span><span>Average</span><span>Furthest</span></div><div id="rank"></div></section></aside></main>
+<style>
+#fun{background:var(--field);padding-block:40px;margin-bottom:24px}#fun>div{max-width:1320px;margin:auto;padding-inline:max(16px,3vw)}
+#fun h2{font-size:28px}#fun h3{font-size:18px;margin:0 0 10px}
+#facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:24px;margin:20px 0 36px}
+#facts .big{color:var(--path);margin-bottom:6px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px}
+#sizes .row{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 6em;min-height:40px;cursor:pointer;list-style:none}
+#sizes summary::-webkit-details-marker{display:none}
+#sizes summary span::before{content:"";display:inline-block;border:5px solid transparent;border-left:7px solid var(--path);margin-right:5px}
+#sizes details[open] summary span::before{transform:rotate(90deg) translateX(3px)}
+#sizes ul{list-style:none;margin:0 0 14px;padding:4px 0 4px 14px;border-left:3px solid var(--path);max-height:380px;overflow-y:auto}
+#sizes li{padding:6px 0;line-height:1.9}#sizes li+li{border-top:1px solid var(--line)}
+.nm{background:none;border:0;padding:0;min-height:0;color:var(--link);text-decoration:underline;text-align:left}
+#groups .nm{display:block;width:100%;padding:8px 0;min-height:44px;border-top:1px solid var(--line);border-radius:0;text-decoration:none;color:var(--ink)}
+#groups .nm b{color:var(--path)}
+</style>
+<section id="fun"><div><h2>Fun facts</h2><p class="dim" id="funnote"></p><div id="facts"></div>
+<div class="split"><div><h3>Groups by size</h3><p class="dim">A group is everyone who can reach each other through a chain. Bars show how many people are in groups of that size. Open a row to see who is in them.</p><div id="sizes"></div></div>
+<div><h3>Largest groups</h3><p class="dim">Select one to show it in the graph, centred on the person with the most problems. The names are nicknames, based on contests their problems come from.</p><div id="groups"></div></div></div></div></section>
+<footer>Unofficial page, not made by or affiliated with Kattis. Data from <a href="https://open.kattis.com/problem-authors">open.kattis.com</a>.
+<div id="dl">Download: <a href="kattis-authors.json" download>the data (kattis-authors.json)</a> or <a href="kattis_authors.py" download>the Python script (kattis_authors.py)</a></div></footer>
+<script src="vendor/d3.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), cv=$('cv'), cx=cv.getContext('2d');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let A=[],T={},adj=[],edges=[],main=[],rank=[],C=0,S=-1,H=-1,dist=[],par=[],radii=[],tf=d3.zoomIdentity,timer,colors={},partial=false,G={},mode='p',comps=[],far=null;
+
+// Made-up graph, shown until real data is loaded
+function sample(){
+  let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+  const a=Array.from({length:150},(_,i)=>({name:'Sample author '+(i+1),problems:[]})),t={};
+  for(let k=0;k<230;k++){
+    const id='sample'+k,n=r()<.45?1:r()<.7?2:3,pick=new Set();t[id]='Sample problem '+(k+1);
+    const top=k<150?k:Math.floor(r()*r()*150);pick.add(top);
+    while(pick.size<n)pick.add(Math.floor(r()*r()*Math.max(4,Math.min(150,top+4))));
+    pick.forEach(i=>a[i].problems.push(id));
+  }
+  return{authors:a,problems:t};
+}
+function valid(d){return d&&Array.isArray(d.authors)&&d.authors.length&&d.authors.every(a=>typeof a.name=='string'&&Array.isArray(a.problems))&&d.problems&&typeof d.problems=='object'}
+
+function bfs(src){
+  const d=new Int32Array(A.length).fill(-1),p=new Int32Array(A.length).fill(-1),q=[src];d[src]=0;
+  for(let h=0;h<q.length;h++)for(const v of adj[q[h]].keys())if(d[v]<0){d[v]=d[q[h]]+1;p[v]=q[h];q.push(v)}
+  return{d,p,q};
+}
+function build(){
+  const by=new Map();
+  mode=$('by').value=='c'?'c':'p';
+  $('rule').textContent=mode=='c'?'Two people are linked when they each authored a problem in the same contest.':'Two people are linked when they authored a problem together.';
+  A.forEach((a,i)=>a.problems.forEach(p=>by.has(p)?by.get(p).push(i):by.set(p,[i])));
+  if(mode=='c'){
+    const groups=Object.entries(G).map(([g,ps])=>[g,[...new Set(ps.flatMap(p=>by.get(p)||[]))]]);
+    by.clear();for(const[g,l]of groups)by.set(g,l);
+  }
+  adj=A.map(()=>new Map());edges=[];
+  for(const[p,l]of by)for(const i of l)for(const j of l)if(i!==j)adj[i].has(j)?adj[i].get(j).push(p):adj[i].set(j,[p]);
+  // prolific authors first, so shortest paths go through well-known names
+  adj=adj.map(m=>new Map([...m].sort((x,y)=>count(A[y[0]])-count(A[x[0]]))));
+  adj.forEach((m,i)=>m.forEach((l,j)=>{if(i<j)edges.push({source:i,target:j,w:l.length})}));
+  const seen=new Set();main=[];comps=[];far=null;
+  A.forEach((_,i)=>{if(!seen.has(i)){const q=bfs(i).q;q.forEach(v=>seen.add(v));comps.push(q);if(q.length>main.length)main=q}});
+  comps.sort((a,b)=>b.length-a.length);
+  rank=main.map(i=>{const{d,q}=bfs(i),e=q.at(-1);if(!far||d[e]>far.d)far={i,j:e,d:d[e]};return{i,far:d[e],m:q.reduce((s,v)=>s+d[v],0)/Math.max(1,q.length-1)}}).sort((a,b)=>a.m-b.m);
+}
+function layout(){
+  if($('view').value=='net'){
+    const nodes=A.map((a,i)=>({i})).filter(n=>adj[n.i].size),at=new Map(nodes.map((n,k)=>[n.i,k]));
+    d3.forceSimulation(nodes).force('l',d3.forceLink(edges.map(e=>({source:at.get(e.source),target:at.get(e.target)}))).distance(34))
+      .force('c',d3.forceManyBody().strength(-60).distanceMax(500)).force('x',d3.forceX().strength(.05)).force('y',d3.forceY().strength(.05)).stop().tick(220);
+    A.forEach(a=>a.to=null);nodes.forEach(n=>A[n.i].to=[n.x,n.y]);return;
+  }
+  const kids=A.map(()=>[]),count=[];
+  A.forEach((a,i)=>{a.to=null;if(dist[i]>=0)count[dist[i]]=(count[dist[i]]||0)+1;if(par[i]>=0)kids[par[i]].push(i)});
+  radii=[0];for(let k=1;k<count.length;k++)radii[k]=Math.max(radii[k-1]+75,count[k]*10/(2*Math.PI));
+  const root=d3.hierarchy(C,i=>kids[i]);
+  d3.tree().size([2*Math.PI,1]).separation((a,b)=>(a.parent==b.parent?1:2)/a.depth)(root);
+  root.each(n=>A[n.data].to=[radii[n.depth]*Math.cos(n.x),radii[n.depth]*Math.sin(n.x)]);
+}
+function move(){
+  timer?.stop();
+  for(const a of A){a.from=a.xy&&a.to?a.xy:a.to;a.xy=a.from}
+  if(still){A.forEach(a=>a.xy=a.to);fit();return}
+  timer=d3.timer(t=>{const k=d3.easeCubicInOut(Math.min(1,t/650));for(const a of A)if(a.to)a.xy=[a.from[0]+(a.to[0]-a.from[0])*k,a.from[1]+(a.to[1]-a.from[1])*k];draw();if(k==1)timer.stop()});
+  fit();
+}
+const zoom=d3.zoom().scaleExtent([.05,8]).on('zoom',e=>{tf=e.transform;draw()});
+d3.select(cv).call(zoom);
+function fit(){
+  const pts=A.filter(a=>a.to).map(a=>a.to),w=cv.clientWidth,h=cv.clientHeight;if(!pts.length||!w)return;
+  let[x0,x1]=d3.extent(pts,p=>p[0]),[y0,y1]=d3.extent(pts,p=>p[1]);
+  if($('view').value=='rings'){x1=y1=(radii.at(-1)||0)+45;x0=y0=-x1}
+  const k=Math.min(2.5,.95*Math.min(w/(x1-x0+50),h/(y1-y0+50)));
+  d3.select(cv).call(zoom.transform,d3.zoomIdentity.translate(w/2-k*(x0+x1)/2,h/2-k*(y0+y1)/2).scale(k));
+}
+function chain(){const l=[];if(S>=0&&dist[S]>=0)for(let v=S;v>=0;v=par[v])l.push(v);return l}
+const count=a=>a.total??a.problems.length;
+const size=a=>Math.min(13,2.6+Math.sqrt(count(a))*.9);
+function draw(){
+  const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1,rings=$('view').value=='rings',k=tf.k;
+  if(!w||!A.length)return;
+  if(cv.width!=Math.round(w*r)||cv.height!=Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+  cx.setTransform(r,0,0,r,0,0);cx.fillStyle=colors.bands[5];cx.fillRect(0,0,w,h);
+  const X=a=>tf.applyX(a.xy[0]),Y=a=>tf.applyY(a.xy[1]);
+  const nums=[];
+  if(rings)for(let d=radii.length-1;d>=0;d--){
+    const out=d+1<radii.length?(radii[d]+radii[d+1])/2:radii[d]+38;
+    cx.fillStyle=d3.interpolateRgb(colors.bands[0],colors.bands[4])(radii.length>1?d/(radii.length-1):0);cx.beginPath();cx.arc(tf.x,tf.y,out*k,0,7);cx.fill();
+    cx.globalAlpha=.3;cx.lineWidth=1;cx.strokeStyle=colors.ink;cx.stroke();cx.globalAlpha=1;
+    // the ring's number, just inside its lower right edge
+    if(d&&(out-radii[d])*k>7){const q=(out*k-10)*Math.SQRT1_2;nums.push([tf.x+q-5,tf.y+q,10,d])}}
+  const line=(a,b)=>{cx.moveTo(X(a),Y(a));cx.lineTo(X(b),Y(b))};
+  cx.strokeStyle=colors.ink;cx.globalAlpha=edges.length>2500?.09:.18;cx.lineWidth=1;cx.beginPath();
+  for(const e of edges)if(A[e.source].xy&&A[e.target].xy)line(A[e.source],A[e.target]);cx.stroke();cx.globalAlpha=1;
+  const f=H>=0?H:-1;
+  if(f>=0&&A[f].xy){cx.globalAlpha=.8;cx.lineWidth=1.5;cx.beginPath();for(const v of adj[f].keys())if(A[v].xy)line(A[f],A[v]);cx.stroke();cx.globalAlpha=1}
+  const path=chain(),on=new Set(path);
+  cx.strokeStyle=colors.path;cx.lineWidth=4;cx.beginPath();for(let i=1;i<path.length;i++)if(A[path[i]].xy&&A[path[i-1]].xy)line(A[path[i-1]],A[path[i]]);cx.stroke();
+  const z=Math.max(.55,Math.min(2.2,Math.sqrt(k)));
+  A.forEach((a,i)=>{if(!a.xy)return;cx.fillStyle=on.has(i)||i==S?colors.path:colors.ink;cx.beginPath();cx.arc(X(a),Y(a),(i==C?1.5:1)*size(a)*z,0,7);cx.fill();cx.lineWidth=1;cx.strokeStyle=colors.field;cx.stroke()});
+  // labels: the important ones first, skipping any that would overlap
+  const order=[...new Set([f,S,C,...path,...rank.slice(0,400).map(x=>x.i).sort((x,y)=>count(A[y])-count(A[x]))])].filter(i=>i>=0&&A[i].xy),used=[...nums];
+  cx.font='500 14px Ubuntu,system-ui,sans-serif';cx.textBaseline='middle';cx.lineJoin='round';
+  for(const[x,y,,d]of nums){cx.lineWidth=4;cx.strokeStyle=colors.field;cx.strokeText(d,x,y);cx.fillStyle=colors.path;cx.fillText(d,x,y)}
+  const lots=Math.round(18*Math.max(1,k*1.5));let n=0;
+  for(const i of order){
+    if(n>lots&&!on.has(i))break;
+    const a=A[i],t=a.name,tw=cx.measureText(t).width,x=Math.max(4,Math.min(w-tw-4,X(a)+size(a)*z+5)),y=Y(a);
+    if(X(a)<0||X(a)>w||y<0||y>h||used.some(u=>x<u[0]+u[2]+6&&x+tw+6>u[0]&&Math.abs(y-u[1])<18))continue;
+    used.push([x,y,tw]);n++;cx.lineWidth=4;cx.strokeStyle=colors.field;cx.strokeText(t,x,y);cx.fillStyle=on.has(i)?colors.path:colors.ink;cx.fillText(t,x,y)}
+}
+function theme(){
+  const p=document.createElement('i');document.body.append(p);const get=c=>(p.style.color=c,getComputedStyle(p).color);
+  colors={ink:get('var(--ink)'),path:get('var(--path)'),field:get('var(--field)'),
+    bands:['light-dark(#b0b0b5,#747479)','light-dark(#cdcdd0,#56565a)','light-dark(#dadadd,#48484c)','light-dark(#e5e5e7,#3c3c40)','light-dark(#eeeeef,#333337)','var(--field)'].map(get)};
+  p.remove();draw();
+}
+function panel(){
+  const link=p=>mode=='c'?`<a href="https://open.kattis.com/problem-sources/${encodeURIComponent(p)}">${esc(p)}</a>`:`<a href="https://open.kattis.com/problems/${encodeURIComponent(p)}">${esc(T[p]||p)}</a>`;
+  const path=chain(),me=S<0?C:S,a=A[me];
+  $('who').textContent=a.name;
+  const mates=adj[me].size,facts=`${partial&&a.total==null?'':`${count(a)} problem${count(a)==1?'':'s'}, `}${mates}${a.edge?' of their':''} ${mode=='c'?'contest colleague':'co-author'}${mates==1&&!a.edge?'':'s'}${a.edge?' shown':''}`;
+  $('info').innerHTML=me==C?`<p>At the centre. ${facts}.</p><p class="dim">Select anyone in the graph to see their chain.</p>`
+    :dist[me]<0?`<p>No chain of shared ${mode=='c'?'contests':'problems'} to ${esc(A[C].name)}. ${facts}.</p>`
+    :`<p><span class="big">${dist[me]}</span> from ${esc(A[C].name)}</p><p>${facts}.</p>`;
+  if(me!=C)$('info').insertAdjacentHTML('beforeend','<p style="margin-top:10px"><button id="make">Make centre</button></p>');
+  if($('make'))$('make').onclick=()=>setCenter(me);
+  $('chain').innerHTML=path.length<2?'':path.map((v,i)=>{
+    const l=i+1<path.length?adj[v].get(path[i+1]):0;
+    return`<li><strong>${esc(A[v].name)}</strong></li>`+(l?`<li class="via">${l.slice(0,3).map(link).join(', ')}${l.length>3?` and ${l.length-3} more`:''}</li>`:'')}).join('');
+  const c=[];let no=0;dist.forEach(d=>d<0?no++:c[d]=(c[d]||0)+1);const top=Math.max(...c);
+  $('dist').innerHTML=c.map((n,d)=>`<div class="row"><span>${d}</span><i style="width:${100*n/top}%"></i><b>${n}</b></div>`).join('')+(partial&&!no?'':`<p class="dim">${no} not connected to ${esc(A[C].name)}</p>`);
+  $('rank').innerHTML=rank.slice(0,10).map(x=>`<button data-i="${x.i}" aria-pressed="${x.i==C}"><span>${esc(A[x.i].name)}</span><span>${x.m.toFixed(2)}</span><span>${x.far}</span></button>`).join('');
+}
+// Nicknames for the largest groups, from the contests their shared problems come from.
+// Each is tied to one member, and shown only when linking by problem.
+const NAMES={'Johan Sannemo':'Kattis core','Howard Cheng':'North American regionals','Torstein Strømme':'Bergen (UiB)','Gordon V. Cormack':'Waterloo','Bowen Yu':'ProgNova','Suhas Nagar':'CodeSprint LA'};
+function fun(){
+  const c=mode=='c',nm=i=>`<button class="nm" data-i="${i}">${esc(A[i].name)}</button>`,n=x=>x.toLocaleString('en');
+  const top=g=>g.reduce((a,b)=>count(A[b])>count(A[a])?b:a),max=g=>A.reduce((b,_,i)=>g(i)>g(b)?i:b,0);
+  const alone=comps.filter(q=>q.length==1).length,duo=edges.reduce((a,b)=>!a||b.w>a.w?b:a,null);
+  const per={};A.forEach((a,i)=>a.problems.forEach(p=>(per[p]??=[]).push(i)));
+  const crowd=Math.max(...Object.values(per).map(l=>l.length)),full=Object.keys(per).filter(p=>per[p].length==crowd);
+  const social=max(i=>adj[i].size),busy=max(i=>count(A[i]));
+  const rad=Math.min(...rank.map(x=>x.far)),mid=rank.filter(x=>x.far==rad);
+  const F=[[comps.length,`separate groups, ${n(comps.length-alone)} of them with two or more people`],
+    [alone,`authors have no ${c?'contest in common with anyone':'co-authors at all'}`],
+    [adj[social].size,`${c?'contest colleagues':'co-authors'} for ${nm(social)}, more than anyone else`],
+    [count(A[busy]),`problems by ${nm(busy)}, the most of any author`],
+    duo&&[duo.w,`shared ${c?'contests':'problems'} between ${nm(duo.source)} and ${nm(duo.target)}, the closest pair`],
+    far&&far.d>1&&[far.d,`is the diameter of the largest group: the longest distance between any two people, such as ${nm(far.i)} and ${nm(far.j)}`],
+    far&&far.d>1&&[rad,`is its radius: with ${mid.slice(0,3).map(x=>nm(x.i)).join(' or ')} at the centre, nobody is further away than that${mid.length==1?', and no one else manages it':mid.length>3?`. ${n(mid.length)} people manage it`:''}`],
+    crowd>1&&[crowd,`authors on ${full.slice(0,3).map(p=>`<a href="https://open.kattis.com/problems/${encodeURIComponent(p)}">${esc(T[p]||p)}</a>`).join(' and ')}, the most on one problem`]];
+  $('facts').innerHTML=F.filter(Boolean).map(([k,t])=>`<div><div class="big">${n(k)}</div><div>${t}</div></div>`).join('');
+  $('funnote').textContent=partial?'Based only on the people loaded here, not all of Kattis.':c?'Counting people as linked when they share a contest.':'Counting people as linked when they share a problem.';
+  const nick=q=>{const i=mode=='p'&&!partial?q.find(i=>Object.hasOwn(NAMES,A[i].name)):undefined;return i===undefined?'':`<strong>${NAMES[A[i].name]}</strong><br>`};
+  const by={};comps.forEach(q=>by[q.length]=(by[q.length]||0)+1);
+  const S=Object.entries(by).map(([k,v])=>[+k,v]).reverse(),m=Math.max(...S.map(([k,v])=>k*v));
+  $('sizes').innerHTML=S.map(([k,v])=>`<details data-k="${k}"><summary class="row"><span>${n(v)} ${v==1?'group':'groups'} of ${k}</span><i style="width:${100*k*v/m}%"></i><b>${n(k*v)} ${k*v==1?'person':'people'}</b></summary><ul></ul></details>`).join('');
+  // names are filled in the first time a row is opened; most problems first
+  $('sizes').querySelectorAll('details').forEach(t=>t.ontoggle=()=>{
+    const ul=t.querySelector('ul');if(!t.open||ul.childElementCount)return;
+    const g=comps.filter(q=>q.length==t.dataset.k).map(q=>[...q].sort((a,b)=>count(A[b])-count(A[a]))).sort((a,b)=>count(A[b[0]])-count(A[a[0]]));
+    ul.innerHTML=(t.dataset.k==1?[g.flat()]:g).map(q=>`<li>${q.map(nm).join(', ')}</li>`).join('');
+  });
+  $('groups').innerHTML=comps.slice(0,6).filter(q=>q.length>1).map(q=>{const l=[...q].sort((a,b)=>count(A[b])-count(A[a]));return`<button class="nm" data-i="${l[0]}"><b>${q.length}</b> ${nick(q)}<span class="dim">${l.slice(0,3).map(i=>esc(A[i].name)).join(', ')}${l.length>3?' and others':''}</span></button>`}).join('');
+}
+$('fun').onclick=e=>{const b=e.target.closest('.nm');if(b){S=-1;setCenter(+b.dataset.i);$('stage').scrollIntoView({behavior:still?'auto':'smooth',block:'center'})}};
+function setCenter(i){C=i;if(S==i)S=-1;({d:dist,p:par}=bfs(C));dist=[...dist];$('center').value=A[C].name;if($('view').value=='rings'||!A[C].to){layout();move()}else draw();panel()}
+function start(d,label,keep={}){
+  A=d.authors.map(a=>({name:a.name,total:a.total,edge:a.edge,problems:[...new Set(a.problems)]}));partial=!!d.partial;$('rankbox').hidden=partial;T=d.problems;G=d.sources&&typeof d.sources=='object'?d.sources:{};S=H=-1;
+  const has=Object.values(G).some(Array.isArray);$('byc').disabled=!has;$('byc').textContent=has?'Same contest':'Same contest (needs contest data)';if(!has)$('by').value='p';
+  $('names').innerHTML=A.map(a=>`<option value="${esc(a.name)}">`).join('');
+  build();fun();$('note').textContent=label;
+  const c=A.findIndex(a=>a.name==(keep.c||d.center));S=A.findIndex(a=>a.name==keep.s);setCenter(c<0?rank[0].i:c);
+}
+const byName=v=>{v=v.trim().toLowerCase();if(!v)return-1;const e=A.findIndex(a=>a.name.toLowerCase()==v);if(e>=0)return e;const m=A.map((a,i)=>i).filter(i=>A[i].name.toLowerCase().includes(v));return m.length==1?m[0]:-1};
+$('center').onchange=e=>{const i=byName(e.target.value);i<0?e.target.value=A[C].name:setCenter(i)};
+$('center').onfocus=e=>e.target.select();
+$('find').onchange=e=>{const i=byName(e.target.value);if(i>=0){S=i==C?-1:i;panel();draw()}};
+$('view').onchange=()=>{layout();move()};
+$('by').onchange=()=>{build();fun();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();panel()};
+$('fit').onclick=fit;
+$('rank').onclick=e=>{const b=e.target.closest('button');if(b)setCenter(+b.dataset.i)};
+function hit(e){const[x,y]=d3.pointer(e,cv);let best=-1,bd=e.pointerType=='touch'?24:14;A.forEach((a,i)=>{if(!a.xy)return;const d=Math.hypot(tf.applyX(a.xy[0])-x,tf.applyY(a.xy[1])-y);if(d<bd){bd=d;best=i}});return best}
+cv.addEventListener('pointermove',e=>{if(e.buttons)return;const i=hit(e);if(i!=H){H=i;cv.style.cursor=i<0?'grab':'pointer';draw()}});
+cv.addEventListener('pointerleave',()=>{H=-1;draw()});
+cv.addEventListener('click',e=>{const i=hit(e);S=i==C?-1:i;panel();draw()});
+const label=d=>d.partial?`Everyone within 2 steps of ${d.center}, from open.kattis.com, collected ${d.fetched}. Co-authors further out are not included.`:`${d.authors.length.toLocaleString('en')} authors and ${Object.keys(d.problems).length.toLocaleString('en')} problems from open.kattis.com${d.fetched?', collected '+d.fetched:''}.`;
+async function boot(keep){
+  keep=keep||{};if(keep.v)$('view').value=keep.v;if(keep.b)$('by').value=keep.b;
+  let d;try{const r=await fetch('kattis-authors.json');if(r.ok)d=await r.json()}catch{}
+  valid(d)?start(d,label(d),keep):start(sample(),'The Kattis data could not be loaded, so this shows made-up sample data. Reload to try again.',keep);
+}
+theme();
+const ro=new ResizeObserver(()=>{fit();draw()});ro.observe(cv);
+const mo=new MutationObserver(theme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+document.fonts?.ready.then(draw);
+boot();
+}
+</script></body></html>
