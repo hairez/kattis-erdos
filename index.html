@@ -46,6 +46,7 @@ main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr) 330px;padding-bot
 #stage{position:relative;height:clamp(420px,76vh,820px);border-radius:14px;overflow:hidden;background:var(--field)}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #fit{position:absolute;right:12px;top:12px}
+#legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}#legend span{display:flex;align-items:center;gap:6px}#legend i{width:22px;height:3px;border-radius:2px}
 aside{display:grid;gap:28px;align-content:start}
 #chain{list-style:none;margin:10px 0 0;padding:0}#chain li{padding:3px 0}#chain .via{color:var(--soft);font-size:15px;border-left:3px solid var(--path);margin-left:6px;padding:4px 0 4px 14px}
 .big{font-size:44px;line-height:1;font-weight:700}
@@ -59,7 +60,7 @@ footer{max-width:1320px;margin:auto;padding:0 max(16px,3vw) 32px;color:var(--sof
 .dim{color:var(--soft);font-size:15px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#stage{height:min(100vw,68vh);min-height:380px}}
 </style>
-<main><div id="stage"><canvas id="cv" role="img" aria-label="Co-author graph"></canvas><button id="fit">Fit</button></div>
+<main><div><div id="stage"><canvas id="cv" role="img" aria-label="Co-author graph"></canvas><button id="fit">Fit</button></div><div id="legend" class="dim"></div></div>
 <aside><section aria-live="polite"><h2 id="who"></h2><div id="info"></div><ol id="chain"></ol></section>
 <section><h2>How many at each number</h2><div id="dist"></div></section>
 <section id="rankbox"><h2>Who should be the Erdős?</h2><p class="dim">Lowest average distance to everyone else in the largest connected group. Furthest is the highest number anyone gets with them at the centre. Select a name to try them.</p><div class="cols dim"><span>Name</span><span>Average</span><span>Furthest</span></div><div id="rank"></div></section></aside></main>
@@ -163,22 +164,28 @@ function fit(){
 function chain(){const l=[];if(S>=0&&dist[S]>=0)for(let v=S;v>=0;v=par[v])l.push(v);return l}
 const count=a=>a.total??a.problems.length;
 const size=a=>Math.min(13,2.6+Math.sqrt(count(a))*.9);
+// a link's colour says how many problems (or contests) the two people share: 1, 2, 3 to 4, 5 to 9, 10 or more
+const STEPS=[1,2,3,5,10];
 function draw(){
   const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1,rings=$('view').value=='rings',k=tf.k;
   if(!w||!A.length)return;
   if(cv.width!=Math.round(w*r)||cv.height!=Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
-  cx.setTransform(r,0,0,r,0,0);cx.fillStyle=colors.bands[5];cx.fillRect(0,0,w,h);
+  cx.setTransform(r,0,0,r,0,0);cx.fillStyle=colors.bands[2];cx.fillRect(0,0,w,h);
   const X=a=>tf.applyX(a.xy[0]),Y=a=>tf.applyY(a.xy[1]);
   const nums=[];
   if(rings)for(let d=radii.length-1;d>=0;d--){
     const out=d+1<radii.length?(radii[d]+radii[d+1])/2:radii[d]+38;
-    cx.fillStyle=d3.interpolateRgb(colors.bands[0],colors.bands[4])(radii.length>1?d/(radii.length-1):0);cx.beginPath();cx.arc(tf.x,tf.y,out*k,0,7);cx.fill();
+    cx.fillStyle=d3.interpolateRgb(colors.bands[0],colors.bands[1])(radii.length>1?d/(radii.length-1):0);cx.beginPath();cx.arc(tf.x,tf.y,out*k,0,7);cx.fill();
     cx.globalAlpha=.3;cx.lineWidth=1;cx.strokeStyle=colors.ink;cx.stroke();cx.globalAlpha=1;
     // the ring's number, just inside its lower right edge
     if(d&&(out-radii[d])*k>7){const q=(out*k-10)*Math.SQRT1_2;nums.push([tf.x+q-5,tf.y+q,10,d])}}
   const line=(a,b)=>{cx.moveTo(X(a),Y(a));cx.lineTo(X(b),Y(b))};
   cx.strokeStyle=colors.ink;cx.globalAlpha=edges.length>2500?.09:.18;cx.lineWidth=1;cx.beginPath();
-  for(const e of edges)if(A[e.source].xy&&A[e.target].xy)line(A[e.source],A[e.target]);cx.stroke();cx.globalAlpha=1;
+  const drawn=edges.filter(e=>A[e.source].xy&&A[e.target].xy);
+  for(const e of drawn)if(e.w<STEPS[1])line(A[e.source],A[e.target]);cx.stroke();cx.globalAlpha=1;
+  // strongest links last, so they end up on top
+  cx.lineWidth=1.75;
+  for(let k=1;k<STEPS.length;k++){cx.strokeStyle=colors.links[k-1];cx.beginPath();for(const e of drawn)if(e.w>=STEPS[k]&&!(e.w>=STEPS[k+1]))line(A[e.source],A[e.target]);cx.stroke()}
   const f=H>=0?H:-1;
   if(f>=0&&A[f].xy){cx.globalAlpha=.8;cx.lineWidth=1.5;cx.beginPath();for(const v of adj[f].keys())if(A[v].xy)line(A[f],A[v]);cx.stroke();cx.globalAlpha=1}
   const path=chain(),on=new Set(path);
@@ -199,8 +206,12 @@ function draw(){
 function theme(){
   const p=document.createElement('i');document.body.append(p);const get=c=>(p.style.color=c,getComputedStyle(p).color);
   colors={ink:get('var(--ink)'),path:get('var(--path)'),field:get('var(--field)'),
-    bands:['light-dark(#b0b0b5,#747479)','light-dark(#cdcdd0,#56565a)','light-dark(#dadadd,#48484c)','light-dark(#e5e5e7,#3c3c40)','light-dark(#eeeeef,#333337)','var(--field)'].map(get)};
-  p.remove();draw();
+    bands:['light-dark(#e5e5e7,#3c3c40)','light-dark(#eeeeef,#333337)','var(--field)'].map(get),
+    links:['light-dark(#6aabf1,#1b64be)','light-dark(#257de0,#338ced)','light-dark(#1757ac,#84b9f3)','light-dark(#0e3d7e,#cce3fd)'].map(get)};
+  p.remove();legend();draw();
+}
+function legend(){
+  $('legend').innerHTML=(mode=='c'?'Contests in common:':'Problems written together:')+STEPS.map((n,k)=>{const to=STEPS[k+1]-1;return`<span><i style="background:${k?colors.links[k-1]:'var(--line)'}"></i>${k==STEPS.length-1?n+' or more':to>n?`${n} to ${to}`:n}</span>`}).join('');
 }
 function panel(){
   const link=p=>mode=='c'?`<a href="https://open.kattis.com/problem-sources/${encodeURIComponent(p)}">${esc(p)}</a>`:`<a href="https://open.kattis.com/problems/${encodeURIComponent(p)}">${esc(T[p]||p)}</a>`;
@@ -317,7 +328,7 @@ picker('center',i=>setCenter(i),()=>A[C]?.name??'');
 picker('find',i=>{S=i==C?-1:i;panel();draw()},()=>A[S]?.name??'');
 addEventListener('hashchange',()=>{const i=fromHash();if(i>=0&&i!=C){S=-1;setCenter(i,false)}});
 $('view').onchange=()=>{layout();move()};
-$('by').onchange=()=>{build();fun();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();panel()};
+$('by').onchange=()=>{build();fun();legend();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();panel()};
 $('fit').onclick=fit;
 $('rank').onclick=e=>{const b=e.target.closest('button');if(b)setCenter(+b.dataset.i)};
 function hit(e){const[x,y]=d3.pointer(e,cv);let best=-1,bd=e.pointerType=='touch'?24:14;A.forEach((a,i)=>{if(!a.xy)return;const d=Math.hypot(tf.applyX(a.xy[0])-x,tf.applyY(a.xy[1])-y);if(d<bd){bd=d;best=i}});return best}
