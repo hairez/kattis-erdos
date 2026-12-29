@@ -21,7 +21,7 @@ Upload every file in this folder, keeping `vendor/` as it is.
 
     python3 kattis_authors.py --contact you@example.com
 
-Delete the `kattis-cache` folder first to pick up new problems. The script replaces `kattis-authors.json`, adds contests (which enables "Linked by: Same contest") and does not set a default centre. To choose one, add `"center": "Harry Zhang"` at the top level of the JSON; otherwise the page starts with the person who has the lowest average distance.
+Delete the `kattis-cache` folder first to pick up new problems. The script replaces `kattis-authors.json`, adds contests (which enables "Linked by: Same contest") and the country on each author's Kattis profile (which turns their dot into a flag) and does not set a default centre. To choose one, add `"center": "Harry Zhang"` at the top level of the JSON; otherwise the page starts with the person who has the lowest average distance.
 
 ## Files
 
@@ -29,6 +29,6 @@ Delete the `kattis-cache` folder first to pick up new problems. The script repla
 - kattis-authors.json: the data
 - kattis_authors.py: the script that collects it
 - kattis-cache/index.tsv: the URL and fetch time (UTC) of every open.kattis.com page the data was built from; the pages themselves are not included
-- vendor/: d3 and the Ubuntu font, with their licences
+- vendor/: d3, the Ubuntu font and the flags ([circle-flags](https://github.com/HatScripts/circle-flags)), with their licences
 
 Unofficial, not made by or affiliated with Kattis.

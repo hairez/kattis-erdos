@@ -12,7 +12,7 @@
 @font-face{font-family:Ubuntu;font-weight:700;font-display:swap;src:url(vendor/ubuntu-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 </style>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111115);--ink:light-dark(#2b2b30,#eee);--soft:light-dark(#5d5d66,#aaa);--line:light-dark(#cfcfd6,#5a5a60);--field:light-dark(#f5f5f5,#27272c);--hot:#f5a623;--path:light-dark(#b35f00,#f9b13c);--link:light-dark(#2f5fc4,#87abee);--head:#333}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111115);--ink:light-dark(#2b2b30,#eee);--soft:light-dark(#5d5d66,#aaa);--line:light-dark(#cfcfd6,#5a5a60);--field:light-dark(#f5f5f5,#27272c);--hot:#f5a623;--path:light-dark(#b35f00,#f9b13c);--link:light-dark(#2f5fc4,#87abee);--head:#333;--unknown:#8a8a92}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Ubuntu,system-ui,sans-serif;overflow-x:clip}
@@ -46,10 +46,13 @@ main{display:grid;gap:28px;grid-template-columns:minmax(0,1fr) 330px;padding-bot
 #stage{position:relative;height:clamp(420px,76vh,820px);border-radius:14px;overflow:hidden;background:var(--field)}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #fit{position:absolute;right:12px;top:12px}
-#legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}#legend span{display:flex;align-items:center;gap:6px}#legend i{width:22px;height:3px;border-radius:2px}
+#legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}#legend span{display:flex;align-items:center;gap:6px}#lands{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}#lands:empty{display:none}#lands span,.land{display:flex;align-items:center;gap:6px}#lands img,#lands i{width:14px;height:14px;border-radius:50%}#lands i{background:var(--unknown)}.land img{width:18px;height:18px}
+#legend i{width:22px;height:3px;border-radius:2px}
 aside{display:grid;gap:28px;align-content:start}
 #chain{list-style:none;margin:10px 0 0;padding:0}#chain li{padding:3px 0}#chain .via{color:var(--soft);font-size:15px;border-left:3px solid var(--path);margin-left:6px;padding:4px 0 4px 14px}
 .big{font-size:44px;line-height:1;font-weight:700}
+.person{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}.person .big{font-size:72px}.person h2{font-size:24px;margin:0 0 4px}
+.tiles{display:flex;gap:28px;margin:12px 0}.tiles b{display:block;font-size:24px;line-height:1.1}
 .row{display:grid;grid-template-columns:2.2em minmax(0,1fr) 3em;gap:8px;align-items:center;font-variant-numeric:tabular-nums;padding:2px 0}
 .row i{display:block;height:18px;background:var(--hot);border-radius:3px;min-width:2px}.row b{text-align:right;font-weight:500}
 #rank button,.cols{display:grid;grid-template-columns:minmax(0,1fr) 4.2em 4.2em;gap:8px}.cols{margin-top:10px;padding:0 2px 4px}.cols span+span,#rank span+span{text-align:right}
@@ -60,8 +63,8 @@ footer{max-width:1320px;margin:auto;padding:0 max(16px,3vw) 32px;color:var(--sof
 .dim{color:var(--soft);font-size:15px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#stage{height:min(100vw,68vh);min-height:380px}}
 </style>
-<main><div><div id="stage"><canvas id="cv" role="img" aria-label="Co-author graph"></canvas><button id="fit">Fit</button></div><div id="legend" class="dim"></div></div>
-<aside><section aria-live="polite"><h2 id="who"></h2><div id="info"></div><ol id="chain"></ol></section>
+<main><div><div id="stage"><canvas id="cv" role="img" aria-label="Co-author graph"></canvas><button id="fit">Fit</button></div><div id="legend" class="dim"></div><div id="lands" class="dim"></div></div>
+<aside><section aria-live="polite"><div id="info"></div><ol id="chain"></ol></section>
 <section><h2>How many at each number</h2><div id="dist"></div></section>
 <section id="rankbox"><h2>Who should be the Erdős?</h2><p class="dim">Lowest average distance to everyone else in the largest connected group. Furthest is the highest number anyone gets with them at the centre. Select a name to try them.</p><div class="cols dim"><span>Name</span><span>Average</span><span>Furthest</span></div><div id="rank"></div></section></aside></main>
 <style>
@@ -157,14 +160,33 @@ d3.select(cv).call(zoom);
 function fit(){
   const pts=A.filter(a=>a.to).map(a=>a.to),w=cv.clientWidth,h=cv.clientHeight;if(!pts.length||!w)return;
   let[x0,x1]=d3.extent(pts,p=>p[0]),[y0,y1]=d3.extent(pts,p=>p[1]);
-  if($('view').value=='rings'){x1=y1=(radii.at(-1)||0)+45;x0=y0=-x1}
   const k=Math.min(2.5,.95*Math.min(w/(x1-x0+50),h/(y1-y0+50)));
   d3.select(cv).call(zoom.transform,d3.zoomIdentity.translate(w/2-k*(x0+x1)/2,h/2-k*(y0+y1)/2).scale(k));
 }
 function chain(){const l=[];if(S>=0&&dist[S]>=0)for(let v=S;v>=0;v=par[v])l.push(v);return l}
 const count=a=>a.total??a.problems.length;
 const size=a=>Math.min(13,2.6+Math.sqrt(count(a))*.9);
-// a link's colour says how many problems (or contests) the two people share: 1, 2, 3 to 4, 5 to 9, 10 or more
+// Flags, for authors whose data has a country. Without any countries in the data the dots stay plain.
+let LANDS={},flags={};
+const flagURL=c=>`vendor/flags/${encodeURIComponent(c)}.svg`;
+function loadFlags(){
+  flags={};
+  for(const c of new Set(A.map(a=>a.country).filter(Boolean))){
+    const img=new Image();
+    // drawn once at a fixed size, because drawing the SVG itself on every frame is slow
+    img.onload=()=>{const k=document.createElement('canvas');k.width=k.height=96;k.getContext('2d').drawImage(img,0,0,96,96);flags[c]=k;draw()};
+    img.src=flagURL(c);
+  }
+}
+const landName=c=>LANDS[c]||c;
+const flagImg=c=>`<img src="${flagURL(c)}" alt="" onerror="this.remove()">`;
+function lands(){
+  const n={};let unknown=false;
+  for(const a of A)if(a.to)a.country?n[a.country]=(n[a.country]||0)+1:unknown=true;
+  const l=Object.keys(n).sort((a,b)=>n[b]-n[a]||landName(a).localeCompare(landName(b)));
+  $('lands').innerHTML=A.some(a=>a.country)?l.map(c=>`<span>${flagImg(c)}${esc(landName(c))}</span>`).join('')+(unknown?'<span><i></i>Not known</span>':''):'';
+}
+// a link's shade says how many problems (or contests) the two people share: 1, 2, 3 to 4, 5 to 9, 10 or more
 const STEPS=[1,2,3,5,10];
 function draw(){
   const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1,rings=$('view').value=='rings',k=tf.k;
@@ -180,7 +202,7 @@ function draw(){
     // the ring's number, just inside its lower right edge
     if(d&&(out-radii[d])*k>7){const q=(out*k-10)*Math.SQRT1_2;nums.push([tf.x+q-5,tf.y+q,10,d])}}
   const line=(a,b)=>{cx.moveTo(X(a),Y(a));cx.lineTo(X(b),Y(b))};
-  cx.strokeStyle=colors.ink;cx.globalAlpha=edges.length>2500?.09:.18;cx.lineWidth=1;cx.beginPath();
+  cx.strokeStyle=colors.ink;cx.globalAlpha=edges.length>2500?.09:.13;cx.lineWidth=1;cx.beginPath();
   const drawn=edges.filter(e=>A[e.source].xy&&A[e.target].xy);
   for(const e of drawn)if(e.w<STEPS[1])line(A[e.source],A[e.target]);cx.stroke();cx.globalAlpha=1;
   // strongest links last, so they end up on top
@@ -190,8 +212,16 @@ function draw(){
   if(f>=0&&A[f].xy){cx.globalAlpha=.8;cx.lineWidth=1.5;cx.beginPath();for(const v of adj[f].keys())if(A[v].xy)line(A[f],A[v]);cx.stroke();cx.globalAlpha=1}
   const path=chain(),on=new Set(path);
   cx.strokeStyle=colors.path;cx.lineWidth=4;cx.beginPath();for(let i=1;i<path.length;i++)if(A[path[i]].xy&&A[path[i-1]].xy)line(A[path[i-1]],A[path[i]]);cx.stroke();
-  const z=Math.max(.55,Math.min(2.2,Math.sqrt(k)));
-  A.forEach((a,i)=>{if(!a.xy)return;cx.fillStyle=on.has(i)||i==S?colors.path:colors.ink;cx.beginPath();cx.arc(X(a),Y(a),(i==C?1.5:1)*size(a)*z,0,7);cx.fill();cx.lineWidth=1;cx.strokeStyle=colors.field;cx.stroke()});
+  const z=Math.max(.85,Math.min(2.2,Math.sqrt(k)));
+  const anyFlag=Object.keys(flags).length>0;
+  A.forEach((a,i)=>{
+    if(!a.xy)return;
+    const hot=on.has(i)||i==S,r=(i==C?1.5:1)*size(a)*z,x=X(a),y=Y(a),f=flags[a.country];
+    if(f)cx.drawImage(f,x-r,y-r,2*r,2*r);
+    else{cx.fillStyle=hot?colors.path:anyFlag?colors.unknown:colors.ink;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+    // a flag keeps its own colours, so a selected one gets a ring instead
+    const ring=f&&hot;cx.beginPath();cx.arc(x,y,r+(ring?1.5:0),0,7);cx.lineWidth=ring?3:1;cx.strokeStyle=ring?colors.path:colors.field;cx.stroke();
+  });
   // labels: the important ones first, skipping any that would overlap
   const order=[...new Set([f,S,C,...path,...rank.slice(0,400).map(x=>x.i).sort((x,y)=>count(A[y])-count(A[x]))])].filter(i=>i>=0&&A[i].xy),used=[...nums];
   cx.font='500 14px Ubuntu,system-ui,sans-serif';cx.textBaseline='middle';cx.lineJoin='round';
@@ -205,9 +235,9 @@ function draw(){
 }
 function theme(){
   const p=document.createElement('i');document.body.append(p);const get=c=>(p.style.color=c,getComputedStyle(p).color);
-  colors={ink:get('var(--ink)'),path:get('var(--path)'),field:get('var(--field)'),
+  colors={ink:get('var(--ink)'),path:get('var(--path)'),unknown:get('var(--unknown)'),field:get('var(--field)'),
     bands:['light-dark(#e5e5e7,#3c3c40)','light-dark(#eeeeef,#333337)','var(--field)'].map(get),
-    links:['light-dark(#6aabf1,#1b64be)','light-dark(#257de0,#338ced)','light-dark(#1757ac,#84b9f3)','light-dark(#0e3d7e,#cce3fd)'].map(get)};
+    links:['light-dark(#a3a3ab,#6c6c73)','light-dark(#7b7b84,#96969e)','light-dark(#4c4c54,#c6c6cc)','light-dark(#0c0c10,#ffffff)'].map(get)};
   p.remove();legend();draw();
 }
 function legend(){
@@ -215,14 +245,14 @@ function legend(){
 }
 function panel(){
   const link=p=>mode=='c'?`<a href="https://open.kattis.com/problem-sources/${encodeURIComponent(p)}">${esc(p)}</a>`:`<a href="https://open.kattis.com/problems/${encodeURIComponent(p)}">${esc(T[p]||p)}</a>`;
-  const path=chain(),me=S<0?C:S,a=A[me];
-  $('who').textContent=a.name;
+  const path=chain(),me=S<0?C:S,a=A[me],n=count(a),mates=adj[me].size,num=dist[me],centre=esc(A[C].name);
   if(document.activeElement!=$('find'))$('find').value=S<0?'':A[S].name;
-  const mates=adj[me].size,facts=`${partial&&a.total==null?'':`${count(a)} problem${count(a)==1?'':'s'}, `}${mates}${a.edge?' of their':''} ${mode=='c'?'contest colleague':'co-author'}${mates==1&&!a.edge?'':'s'}${a.edge?' shown':''}`;
-  $('info').innerHTML=me==C?`<p>At the centre. ${facts}.</p><p class="dim">Select anyone in the graph to see their chain.</p>`
-    :dist[me]<0?`<p>No chain of shared ${mode=='c'?'contests':'problems'} to ${esc(A[C].name)}. ${facts}.</p>`
-    :`<p><span class="big">${dist[me]}</span> from ${esc(A[C].name)}</p><p>${facts}.</p>`;
-  if(me!=C)$('info').insertAdjacentHTML('beforeend','<p style="margin-top:10px"><button id="make">Make centre</button></p>');
+  const where=me==C?'At the centre':num<0?`No chain of shared ${mode=='c'?'contests':'problems'} to ${centre}`:`${num==1?'step':'steps'} from ${centre}`;
+  const tile=(k,one,more='')=>`<span><b>${k}</b>${one}${k==1?'':'s'}${more}</span>`;
+  $('info').innerHTML=`<div class="person"><span class="big">${num<0?'–':num}</span><div><h2>${esc(a.name)}</h2>${a.country?`<p class="land">${flagImg(a.country)}${esc(landName(a.country))}</p>`:''}<p class="dim">${where}</p></div></div>
+    <div class="tiles">${partial&&a.total==null?'':tile(n,'problem')}${tile(mates,mode=='c'?'contest colleague':'co-author',a.edge?' shown':'')}</div>
+    <p><a href="https://open.kattis.com/problem-authors/${encodeURIComponent(a.name)}">Problems on Kattis</a></p>`
+    +(me==C?'<p class="dim" style="margin-top:10px">Select anyone in the graph to see their chain.</p>':'<p style="margin-top:12px"><button id="make">Make centre</button></p>');
   if($('make'))$('make').onclick=()=>setCenter(me);
   $('chain').innerHTML=path.length<2?'':path.map((v,i)=>{
     const l=i+1<path.length?adj[v].get(path[i+1]):0;
@@ -275,9 +305,9 @@ function linked(h){
 }
 const fromHash=()=>linked(location.hash.slice(1));
 const hashFor=i=>{const s=plain(A[i].name);return'#'+(linked(s)==i?s:dash(A[i].name))};
-function setCenter(i,share=true){if(share)history.replaceState(null,'',hashFor(i));C=i;if(S==i)S=-1;({d:dist,p:par}=bfs(C));dist=[...dist];$('center').value=A[C].name;if($('view').value=='rings'||!A[C].to){layout();move()}else draw();panel()}
+function setCenter(i,share=true){if(share)history.replaceState(null,'',hashFor(i));C=i;if(S==i)S=-1;({d:dist,p:par}=bfs(C));dist=[...dist];$('center').value=A[C].name;if($('view').value=='rings'||!A[C].to){layout();move()}else draw();lands();panel()}
 function start(d,label,keep={}){
-  A=d.authors.map(a=>({name:a.name,total:a.total,edge:a.edge,problems:[...new Set(a.problems)]}));partial=!!d.partial;$('rankbox').hidden=partial;T=d.problems;G=d.sources&&typeof d.sources=='object'?d.sources:{};S=H=-1;
+  A=d.authors.map(a=>({name:a.name,total:a.total,edge:a.edge,country:a.country,problems:[...new Set(a.problems)]}));partial=!!d.partial;$('rankbox').hidden=partial;T=d.problems;LANDS=d.countries||{};loadFlags();G=d.sources&&typeof d.sources=='object'?d.sources:{};S=H=-1;
   const has=Object.values(G).some(Array.isArray);$('byc').disabled=!has;$('byc').textContent=has?'Same contest':'Same contest (needs contest data)';if(!has)$('by').value='p';
   A.forEach(a=>a.words=fold(a.name));
   build();fun();$('note').textContent=label;
@@ -327,8 +357,8 @@ function picker(id,choose,rest){
 picker('center',i=>setCenter(i),()=>A[C]?.name??'');
 picker('find',i=>{S=i==C?-1:i;panel();draw()},()=>A[S]?.name??'');
 addEventListener('hashchange',()=>{const i=fromHash();if(i>=0&&i!=C){S=-1;setCenter(i,false)}});
-$('view').onchange=()=>{layout();move()};
-$('by').onchange=()=>{build();fun();legend();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();panel()};
+$('view').onchange=()=>{layout();move();lands()};
+$('by').onchange=()=>{build();fun();legend();({d:dist,p:par}=bfs(C));dist=[...dist];layout();move();lands();panel()};
 $('fit').onclick=fit;
 $('rank').onclick=e=>{const b=e.target.closest('button');if(b)setCenter(+b.dataset.i)};
 function hit(e){const[x,y]=d3.pointer(e,cv);let best=-1,bd=e.pointerType=='touch'?24:14;A.forEach((a,i)=>{if(!a.xy)return;const d=Math.hypot(tf.applyX(a.xy[0])-x,tf.applyY(a.xy[1])-y);if(d<bd){bd=d;best=i}});return best}

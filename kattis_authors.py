@@ -25,6 +25,8 @@ from pathlib import Path
 AUTHOR = re.compile(r'<a\s[^>]*href="(/problem-authors/[^"/?]+)"[^>]*>(.*?)</a>', re.S)
 PROBLEM = re.compile(r'<a\s[^>]*href="/problems/([^"/?]+)"[^>]*>(.*?)</a>', re.S)
 SOURCE = re.compile(r'<a\s[^>]*href="(/problem-sources/[^"/?]+)"[^>]*>(.*?)</a>', re.S)
+USER = re.compile(r'<a\s[^>]*href="(/users/[^"/?]+)"')
+COUNTRY = re.compile(r'<a\s[^>]*href="/countries/([A-Z]{3})"[^>]*>(.*?)</a>', re.S)
 PAGE_SIZE = 100
 
 
@@ -41,7 +43,7 @@ class Client:
         self.robots = urllib.robotparser.RobotFileParser()
         self.robots.parse(self.download("/robots.txt").splitlines())
 
-    def download(self, path):
+    def download(self, path, missing_ok=False):
         for attempt in range(5):
             time.sleep(max(0, self.last + self.delay - time.monotonic()))
             self.last = time.monotonic()
@@ -50,6 +52,8 @@ class Client:
                 with urllib.request.urlopen(request, timeout=30) as response:
                     return response.read().decode("utf-8")
             except urllib.error.HTTPError as error:
+                if error.code == 404 and missing_ok:
+                    return ""
                 if error.code != 429 and error.code < 500:
                     sys.exit(f"Kattis answered {error.code} for {path}. Stopping; "
                              "if it is 403, ask Kattis support for access.")
@@ -61,13 +65,13 @@ class Client:
             time.sleep(wait)
         sys.exit(f"Gave up on {path}. Run again later to continue.")
 
-    def get(self, path):
+    def get(self, path, missing_ok=False):
         file = self.cache / (hashlib.sha1(path.encode()).hexdigest() + ".html")
         if file.exists():
             return file.read_text("utf-8")
         if not self.robots.can_fetch(self.agent, self.base + path):
             sys.exit(f"robots.txt does not allow {path}. Stopping.")
-        body = self.download(path)
+        body = self.download(path, missing_ok)
         file.write_text(body, "utf-8")
         index = self.cache / "index.tsv"
         if not index.exists():
@@ -89,6 +93,14 @@ class Client:
                 return found
             page += 1
 
+    def country(self, path):
+        """(code, name) of the country on an author's Kattis profile, or None."""
+        user = USER.search(self.get(path))
+        if not user:
+            return None
+        profile = self.get(user[1], missing_ok=True)
+        return next(((code, text(name)) for code, name in COUNTRY.findall(profile) if text(name)), None)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -103,17 +115,23 @@ def main():
     listing = client.rows("/problem-authors", AUTHOR)
     if not listing:
         sys.exit("Found no authors; the page layout may have changed.")
-    print(f"{len(listing)} authors, about {len(listing) * args.delay / 60:.0f} minutes")
+    print(f"{len(listing)} authors, at least {len(listing) * args.delay / 60:.0f} minutes")
 
-    authors, problems = [], {}
+    authors, problems, countries = [], {}, {}
     for i, (path, name) in enumerate(listing.items(), 1):
         found = client.rows(path, PROBLEM)
         problems.update(found)
-        authors.append({"name": name, "problems": sorted(found)})
+        author = {"name": name, "problems": sorted(found)}
+        country = client.country(path)
+        if country:
+            author["country"] = country[0]
+            countries[country[0]] = country[1]
+        authors.append(author)
         if i % 25 == 0 or i == len(listing):
             print(f"  {i}/{len(listing)}  {name}", flush=True)
 
-    data = {"fetched": date.today().isoformat(), "authors": authors, "problems": problems}
+    data = {"fetched": date.today().isoformat(), "authors": authors, "problems": problems,
+            "countries": countries}
     args.out.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
     print(f"Wrote {args.out}: {len(authors)} authors, {len(problems)} problems")
 
