@@ -22,9 +22,9 @@ import urllib.robotparser
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-AUTHOR = re.compile(r'<a\s[^>]*href="(/problem-authors/[^"/?]+)"[^>]*>(.*?)</a>', re.S)
+AUTHOR = re.compile(r'<a\s[^>]*href="(/problem-authors/[^"?]+)"[^>]*>(.*?)</a>', re.S)
 PROBLEM = re.compile(r'<a\s[^>]*href="/problems/([^"/?]+)"[^>]*>(.*?)</a>', re.S)
-SOURCE = re.compile(r'<a\s[^>]*href="(/problem-sources/[^"/?]+)"[^>]*>(.*?)</a>', re.S)
+SOURCE = re.compile(r'<a\s[^>]*href="(/problem-sources/[^"?]+)"[^>]*>(.*?)</a>', re.S)
 USER = re.compile(r'<a\s[^>]*href="(/users/[^"/?]+)"')
 COUNTRY = re.compile(r'<a\s[^>]*href="/countries/([A-Z]{3})"[^>]*>(.*?)</a>', re.S)
 PAGE_SIZE = 100
